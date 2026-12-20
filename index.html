@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Papier Découpé</title>
+<style>
+:root{--bg:#17191f;--pan:#22252e;--pan2:#2c303b;--line:#3a3f4d;--tx:#eceae4;--mut:#9aa0ae;--acc:#f4b942;--acc2:#e2574c;--ok:#5fbf77;--r:10px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Segoe UI",Arial,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:#101216;border-bottom:3px solid var(--acc);flex-wrap:wrap}
+header h1{font-size:20px;margin:0;letter-spacing:.3px}
+header h1 span{color:var(--acc)}
+#badge{margin-left:auto;font-size:13px;color:var(--mut)}
+nav{display:flex;gap:4px;padding:10px 20px 0;flex-wrap:wrap}
+nav button{background:var(--pan);color:var(--mut);border:1px solid var(--line);border-bottom:none;border-radius:var(--r) var(--r) 0 0;padding:9px 16px;font:inherit;cursor:pointer}
+nav button.on{background:var(--pan2);color:var(--tx);border-color:var(--acc)}
+main{padding:18px 20px 60px;background:var(--pan2);min-height:80vh;border-top:1px solid var(--acc)}
+h2{font-size:18px;margin:0 0 4px}
+h3{font-size:15px;margin:0 0 8px;color:var(--acc)}
+p.hint{color:var(--mut);margin:2px 0 14px;max-width:900px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:14px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px}
+label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mut);flex:1;min-width:120px}
+label.chk{flex-direction:row;align-items:center;gap:6px;flex:none;min-width:0;color:var(--tx);font-size:13.5px}
+label.sm{flex:none;min-width:70px;width:86px}
+input,select,textarea{background:#14161b;color:var(--tx);border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:inherit;width:100%}
+input[type=color]{padding:2px;height:34px}
+input[type=checkbox]{width:auto}
+textarea{min-height:64px;resize:vertical}
+textarea.pr{font:12.5px/1.4 Consolas,monospace;color:#cfe3c8;min-height:76px}
+button.b{background:var(--acc);color:#1b1b1b;border:none;border-radius:7px;padding:8px 13px;font:600 13.5px "Segoe UI",Arial,sans-serif;cursor:pointer}
+button.b.g{background:#3b4150;color:var(--tx)}
+button.b.r{background:var(--acc2);color:#fff}
+button.b:disabled{opacity:.5;cursor:wait}
+.id{display:inline-block;background:#101216;border:1px solid var(--acc);color:var(--acc);border-radius:5px;padding:1px 7px;font:12px Consolas,monospace}
+canvas.th{background:#0d0e11;border-radius:8px;border:1px solid var(--line);max-width:100%}
+.two{display:flex;gap:14px;flex-wrap:wrap}
+.two>.l{flex:none}
+.two>.rr{flex:1;min-width:230px}
+#msg{position:fixed;right:18px;bottom:18px;max-width:440px;background:#101216;border:1px solid var(--acc);border-radius:var(--r);padding:11px 14px;display:none;z-index:9;white-space:pre-wrap}
+#msg.err{border-color:var(--acc2)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:#14161b;color:var(--acc)}
+#stage{width:100%;max-width:960px;aspect-ratio:16/9;background:#000;border-radius:8px;border:1px solid var(--line);display:block}
+.plan{border-left:4px solid var(--acc)}
+.tags{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 8px}
+details summary{cursor:pointer;color:var(--mut);margin:6px 0}
+progress{width:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1>Studio <span>Papier Découpé</span></h1>
+  <input id="title" style="max-width:320px" placeholder="Titre du court-métrage">
+  <div id="badge"></div>
+</header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<div id="msg"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   STUDIO PAPIER DÉCOUPÉ | application en un seul fichier
+   Modules : 1 Configuration API, 2 Bible graphique, 3 Synopsis et
+   storyboard, 4 Banc de montage (aperçu et export vidéo), 5 Projet.
+   ===================================================================== */
+
+/* ---------- Constantes ---------- */
+const W = 1920, H = 1080, FPS_ANIM = 12, FPS_OUT = 24;
+const STYLE_DEFAUT = "2D construction paper cutout animation style, satirical cartoon, flat colors, visible paper grain texture, stop-motion look, harsh drop shadows between paper layers, simple geometric shapes, front-facing or 3/4 view, clean edges.";
+const KNOWN_IMG = ["agnes-image-2.1-flash", "agnes-image-2.5-flash", "agnes-image-2.0-flash"];
+const KNOWN_TXT = ["agnes-2.0-flash", "agnes-2.5-flash", "agnes-1.5-flash"];
+const CADRAGES = ["Plan large", "Plan moyen", "Gros plan", "Champ", "Contre-champ"];
+const EXPRS = ["neutre", "content", "en colère", "surpris", "triste", "blasé"];
+const SFXS = { aucun: "Aucun", pas: "Pas sur papier", porte: "Porte qui claque", bip: "Bip de censure", jingle: "Jingle de transition" };
+const PRESETS = { neige: "Extérieur enneigé", classe: "Salle de classe", salon: "Salon", bureau: "Bureau", rue: "Rue de ville" };
+const FORMES = { telephone: "Téléphone", tasse: "Tasse", boite: "Boîte en carton", panneau: "Panneau", console: "Console de jeu" };
+const TABS = ["1. Configuration", "2. Bible graphique", "3. Synopsis et storyboard", "4. Banc de montage", "5. Projet"];
+
+/* ---------- État ---------- */
+function projetVide() {
+  return { v: 2, title: "", synopsis: "", structure: { intro: "", perturb: "", dev: "", chute: "" },
+    cfg: { base: "https://apihub.agnes-ai.com/v1", imgModel: KNOWN_IMG[0], txtModel: KNOWN_TXT[0], style: STYLE_DEFAUT, size: "1K", subtitles: true, tts: true, lettre: 0.07 },
+    persos: [], lieux: [], objets: [], plans: [] };
+}
+let P = projetVide();
+const UI = { tab: 0, key: "", remember: false, imgModels: [], txtModels: [], busy: {} };
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const pad = (n, l = 2) => String(n).padStart(l, "0");
+const fmtT = t => pad(Math.floor(t / 60)) + ":" + pad(Math.floor(t % 60)) + "." + pad(Math.floor((t * 100) % 100));
+
+function say(text, err) {
+  const m = $("msg"); m.textContent = text; m.className = err ? "err" : ""; m.style.display = "block";
+  clearTimeout(say.t); say.t = setTimeout(() => m.style.display = "none", err ? 9000 : 4000);
+}
+function nextId(list, prefix) {
+  let n = 1; while (list.some(x => x.id === prefix + "_" + pad(n))) n++; return prefix + "_" + pad(n);
+}
+const byId = (list, id) => list.find(x => x.id === id);
+
+/* ---------- Sauvegarde locale automatique ---------- */
+function autosave() {
+  try { localStorage.setItem("spd_projet", JSON.stringify(P)); }
+  catch (e) { /* trop volumineux : on garde le projet sans les images */
+    try { localStorage.setItem("spd_projet", JSON.stringify(P, (k, v) => (k === "img" || k === "audio") ? null : v)); } catch (e2) {}
+  }
+}
+function autoload() {
+  try { const s = localStorage.getItem("spd_projet"); if (s) P = normaliser(JSON.parse(s)); } catch (e) {}
+  try { const k = localStorage.getItem("spd_cle"); if (k) { UI.key = k; UI.remember = true; } } catch (e) {}
+}
+
+/* =====================================================================
+   MODULE 1 : API AGNES (compatible OpenAI)
+   ===================================================================== */
+async function api(path, body, method) {
+  if (!UI.key) throw new Error("Aucune clé API saisie (onglet Configuration).");
+  let r;
+  try {
+    r = await fetch(P.cfg.base.replace(/\/+$/, "") + path, {
+      method: method || (body ? "POST" : "GET"),
+      headers: Object.assign({ Authorization: "Bearer " + UI.key }, body ? { "Content-Type": "application/json" } : {}),
+      body: body ? JSON.stringify(body) : undefined });
+  } catch (e) { throw new Error("Erreur réseau : le serveur est injoignable ou refuse les appels depuis un navigateur."); }
+  let d = null; try { d = await r.json(); } catch (e) {}
+  if (!r.ok) { const er = new Error("Erreur " + r.status + " : " + ((d && d.error && (d.error.message || d.error)) || r.statusText)); er.status = r.status; throw er; }
+  return d;
+}
+async function detecterModeles() {
+  const d = await api("/models");
+  const ids = ((d && d.data) || []).map(m => m.id).filter(Boolean);
+  UI.imgModels = ids.filter(i => /image/i.test(i));
+  UI.txtModels = ids.filter(i => !/image|video|embed|audio|tts|whisper/i.test(i));
+  if (UI.imgModels.length) P.cfg.imgModel = KNOWN_IMG.find(k => UI.imgModels.includes(k)) || UI.imgModels[0];
+  if (UI.txtModels.length) P.cfg.txtModel = KNOWN_TXT.find(k => UI.txtModels.includes(k)) || UI.txtModels[0];
+  return ids.length;
+}
+const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+const sniff = b => b.startsWith("/9j") ? "image/jpeg" : b.startsWith("UklG") ? "image/webp" : "image/png";
+
+/* Génération d'image : POST /images/generations, avec images de référence si disponibles */
+async function genImage(prompt, ratio, refs) {
+  const img = refs && refs.length ? refs.slice(0, 3) : null;
+  const nested = w => ({ model: P.cfg.imgModel, prompt, size: P.cfg.size, ratio, extra_body: Object.assign({ response_format: "b64_json" }, w && img ? { image: img } : {}) });
+  const flat = w => Object.assign({ model: P.cfg.imgModel, prompt, size: P.cfg.size, ratio, response_format: "b64_json" }, w && img ? { image: img } : {});
+  const tries = (img ? [nested(true), flat(true)] : []).concat([nested(false), flat(false), { model: P.cfg.imgModel, prompt }]);
+  let d = null, last = null;
+  for (const body of tries) {
+    try { d = await api("/images/generations", body); break; }
+    catch (e) { last = e; if (e.status !== 400 && e.status !== 422) throw e; }
+  }
+  if (!d) throw last;
+  const it = ((d.data || [])[0]) || {};
+  let b64 = it.b64_json || it.b64 || "";
+  if (b64) { b64 = b64.replace(/^data:[^,]+,/, ""); return "data:" + sniff(b64) + ";base64," + b64; }
+  if (it.url) { try { return await blobToDataURL(await (await fetch(it.url)).blob()); } catch (e) { return it.url; } }
+  throw new Error("Le serveur n'a renvoyé aucune image. Reformulez la description ou changez de modèle.");
+}
+async function genTexte(prompt) {
+  const d = await api("/chat/completions", { model: P.cfg.txtModel, messages: [{ role: "user", content: prompt }], temperature: 0.8 });
+  return String((((d.choices || [])[0] || {}).message || {}).content || "");
+}
+
+/* Détourage du fond vert (incrustation) : rend transparent tout pixel à dominante verte */
+function detourerVert(dataURL) {
+  return new Promise((res, rej) => {
+    const im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = () => {
+      try {
+        const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+        const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+        const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+        for (let i = 0; i < a.length; i += 4) {
+          const r = a[i], g = a[i + 1], b = a[i + 2];
+          if (g > 90 && g > r * 1.35 && g > b * 1.35) a[i + 3] = 0;
+          else if (g > r * 1.15 && g > b * 1.15) a[i + 1] = Math.max(r, b); /* retire le reflet vert des bords */
+        }
+        x.putImageData(d, 0, 0); res(c.toDataURL("image/png"));
+      } catch (e) { rej(new Error("Détourage impossible sur cette image (image distante protégée).")); }
+    };
+    im.onerror = () => rej(new Error("Image illisible.")); im.src = dataURL;
+  });
+}
+
+/* =====================================================================
+   MODULE 2 : PROMPTS DE LA BIBLE GRAPHIQUE
+   ===================================================================== */
+const TETES = { ronde: "perfectly round head", ovale: "wide oval head", carree: "rounded square head" };
+const COIFFES = { bonnet: "knitted beanie hat with pompom", casquette: "flat cap", cheveux: "simple flat paper hair", aucune: "no hat, bald paper head" };
+function promptPerso(p) {
+  return P.cfg.style + " Character reference sheet, single character, full body, front view, standing. " +
+    (p.desc ? p.desc + ". " : "") + "Oversized " + TETES[p.tete] + " with skin color " + p.peau +
+    ", two large white oval eyes glued side by side with tiny black dot pupils, simple geometric mouth for lip-sync, " +
+    COIFFES[p.coiffe] + (p.coiffe !== "aucune" ? " in color " + p.cCoiffe : "") + ", plain coat in color " + p.cManteau +
+    ", plain trousers in color " + p.cPantalon + ", mitten hands in color " + p.cMoufles +
+    ", small black shoes. Solid pure green chroma key background (#00FF00), no text, no watermark.";
+}
+function promptLieu(l) {
+  return P.cfg.style + " Empty background set, no characters: " + (l.desc || PRESETS[l.preset]) +
+    ". Built from stacked paper layers: far background, middle ground, foreground with flat ground strip at the bottom for characters to stand on. Wide 16:9 shot, no text.";
+}
+function promptObjet(o) {
+  return P.cfg.style + " Single isolated prop: " + (o.desc || FORMES[o.forme]) + ", main color " + o.couleur +
+    ", centered, cut out of construction paper. Solid pure green chroma key background (#00FF00), no text.";
+}
+const CAD_EN = { "Plan large": "wide shot", "Plan moyen": "medium shot", "Gros plan": "close-up", "Champ": "over-the-shoulder shot", "Contre-champ": "reverse over-the-shoulder shot" };
+const EXP_EN = { "neutre": "neutral face", "content": "happy smiling face", "en colère": "angry face with slanted eyebrows", "surpris": "surprised face, small round open mouth", "triste": "sad face", "blasé": "bored half-closed eyes" };
+function promptPlan(pl) {
+  const l = byId(P.lieux, pl.lieu);
+  const ps = pl.persos.map(id => byId(P.persos, id)).filter(Boolean);
+  const os = pl.objets.map(id => byId(P.objets, id)).filter(Boolean);
+  let s = P.cfg.style + " " + CAD_EN[pl.cadrage] + ". Setting: " + (l ? (l.desc || PRESETS[l.preset]) : "plain paper background") + ". ";
+  ps.forEach((p, i) => {
+    s += "Character " + (i + 1) + " (" + p.nom + "): " + (p.desc ? p.desc + ", " : "") + TETES[p.tete] + ", " + COIFFES[p.coiffe] +
+      (p.coiffe !== "aucune" ? " " + p.cCoiffe : "") + ", coat " + p.cManteau + ", trousers " + p.cPantalon + ", mittens " + p.cMoufles +
+      (pl.locuteur === p.id ? ", " + EXP_EN[pl.expr] + ", mouth open talking" : ", listening") + ". ";
+  });
+  if (os.length) s += "Props: " + os.map(o => o.desc || FORMES[o.forme]).join(", ") + ". ";
+  if (pl.action) s += "Action: " + pl.action + ". ";
+  return s + "16:9, no text, no speech bubble.";
+}
+function promptVideoDefaut(pl) {
+  const loc = byId(P.persos, pl.locuteur);
+  return "Static camera, 12fps stop-motion feel, slight paper bounce on every movement" +
+    (loc && pl.dialogue ? ", " + loc.nom + "'s mouth flaps open and closed rapidly while talking, head bobs slightly" : ", characters stay almost still") +
+    (pl.shake ? ", sudden camera shake" : "") + ", hard cuts, no camera movement, no morphing.";
+}
+
+/* =====================================================================
+   DESSIN PROCÉDURAL EN PAPIER DÉCOUPÉ (mode sans clé et repli)
+   ===================================================================== */
+const grain = (() => { /* texture de papier */
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  const d = x.createImageData(256, 256);
+  for (let i = 0; i < d.data.length; i += 4) { const v = 110 + Math.random() * 145; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  x.putImageData(d, 0, 0); return c;
+})();
+function rnd(seed) { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function ombre(ctx, on) { ctx.shadowColor = on ? "rgba(0,0,0,.38)" : "transparent"; ctx.shadowOffsetX = on ? 7 : 0; ctx.shadowOffsetY = on ? 7 : 0; ctx.shadowBlur = 0; }
+function forme(ctx, col, fn) { ctx.beginPath(); fn(); ctx.closePath(); ctx.fillStyle = col; ombre(ctx, true); ctx.fill(); ombre(ctx, false); }
+function rr(ctx, x, y, w, h, r) { ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); }
+
+/* Personnage : (x, y) = point au sol entre les pieds ; hauteur environ 430 px à l'échelle 1 */
+function drawPerso(ctx, p, x, y, s, o) {
+  o = o || {}; const m = o.m == null ? -1 : o.m, open = m >= 2, ex = o.expr || "neutre";
+  ctx.save(); ctx.translate(x, y - (o.bounce || 0)); ctx.scale(s, s);
+  forme(ctx, "#111", () => { ctx.ellipse(-48, -8, 46, 16, 0, 0, 7); });           /* chaussures */
+  forme(ctx, "#111", () => { ctx.ellipse(48, -8, 46, 16, 0, 0, 7); });
+  forme(ctx, p.cPantalon, () => rr(ctx, -82, -58, 164, 46, 8));                    /* pantalon */
+  forme(ctx, p.cManteau, () => { ctx.moveTo(-74, -200); ctx.lineTo(74, -200); ctx.lineTo(100, -50); ctx.lineTo(-100, -50); }); /* manteau */
+  ctx.strokeStyle = "rgba(0,0,0,.45)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, -196); ctx.lineTo(0, -54); ctx.stroke();
+  forme(ctx, p.cManteau, () => { ctx.ellipse(-104, -132, 24, 58, 0.22, 0, 7); });  /* bras */
+  forme(ctx, p.cManteau, () => { ctx.ellipse(104, -132, 24, 58, -0.22, 0, 7); });
+  forme(ctx, p.cMoufles, () => { ctx.arc(-116, -78, 25, 0, 7); });                 /* moufles */
+  forme(ctx, p.cMoufles, () => { ctx.arc(116, -78, 25, 0, 7); });
+  const hy = -300 - (open ? 6 : 0);                                                 /* tête : sursaute en parlant */
+  const rx = p.tete === "ovale" ? 142 : 124, ry = p.tete === "ovale" ? 112 : 122;
+  forme(ctx, p.peau, () => { if (p.tete === "carree") rr(ctx, -rx, hy - ry, rx * 2, ry * 2, 46); else ctx.ellipse(0, hy, rx, ry, 0, 0, 7); });
+  if (p.coiffe === "bonnet") {
+    forme(ctx, p.cCoiffe, () => { ctx.ellipse(0, hy - ry * 0.52, rx * 0.98, ry * 0.62, 0, Math.PI, 0); });
+    forme(ctx, shade(p.cCoiffe, -30), () => rr(ctx, -rx, hy - ry * 0.58, rx * 2, 26, 10));
+    forme(ctx, shade(p.cCoiffe, 40), () => { ctx.arc(0, hy - ry * 1.14, 26, 0, 7); });
+  } else if (p.coiffe === "casquette") {
+    forme(ctx, p.cCoiffe, () => { ctx.ellipse(0, hy - ry * 0.55, rx * 0.95, ry * 0.5, 0, Math.PI, 0); });
+    forme(ctx, shade(p.cCoiffe, -35), () => rr(ctx, -rx * 0.2, hy - ry * 0.62, rx * 1.4, 22, 10));
+  } else if (p.coiffe === "cheveux") {
+    forme(ctx, p.cCoiffe, () => { ctx.moveTo(-rx, hy - ry * 0.3); for (let i = 0; i <= 8; i++) ctx.lineTo(-rx + i * rx / 4, hy - ry * (i % 2 ? 1.18 : 0.95)); ctx.lineTo(rx, hy - ry * 0.3); ctx.quadraticCurveTo(0, hy - ry * 0.75, -rx, hy - ry * 0.3); });
+  }
+  const eh = ex === "surpris" ? 62 : 54;                                            /* yeux */
+  forme(ctx, "#fff", () => { ctx.ellipse(-36, hy - 6, 40, eh, -0.12, 0, 7); });
+  forme(ctx, "#fff", () => { ctx.ellipse(36, hy - 6, 40, eh, 0.12, 0, 7); });
+  ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(-24, hy - 2, 6, 0, 7); ctx.arc(24, hy - 2, 6, 0, 7); ctx.fill();
+  if (ex === "blasé") { ctx.fillStyle = p.peau; ctx.fillRect(-80, hy - 64, 160, 46); ctx.strokeStyle = "#111"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-74, hy - 18); ctx.lineTo(-2, hy - 18); ctx.moveTo(2, hy - 18); ctx.lineTo(74, hy - 18); ctx.stroke(); }
+  ctx.strokeStyle = "#111"; ctx.lineWidth = 7; ctx.lineCap = "round";
+  if (ex === "en colère") { ctx.beginPath(); ctx.moveTo(-76, hy - 74); ctx.lineTo(-10, hy - 48); ctx.moveTo(76, hy - 74); ctx.lineTo(10, hy - 48); ctx.stroke(); }
+  if (ex === "triste") { ctx.beginPath(); ctx.moveTo(-76, hy - 52); ctx.lineTo(-14, hy - 72); ctx.moveTo(76, hy - 52); ctx.lineTo(14, hy - 72); ctx.stroke(); }
+  const my = hy + 74; ctx.lineWidth = 6;                                             /* bouche */
+  if (m >= 0) { ctx.translate(0, my); drawBouche(ctx, m); }                   /* bouche animée : forme selon la lettre prononcée */
+  else { ctx.beginPath();
+    if (ex === "content") ctx.arc(0, my - 14, 30, 0.25, Math.PI - 0.25);
+    else if (ex === "triste" || ex === "en colère") ctx.arc(0, my + 22, 30, Math.PI + 0.3, -0.3);
+    else if (ex === "surpris") ctx.arc(0, my, 10, 0, 7);
+    else { ctx.moveTo(-20, my); ctx.lineTo(20, my); }
+    ctx.stroke(); }
+  ctx.restore();
+}
+/* Formes de bouche pour la synchronisation labiale : 0 fermée, 1 entrouverte, 2 moyenne, 3 grande ouverte, 4 arrondie */
+function drawBouche(ctx, m) {
+  ombre(ctx, false);
+  if (m <= 0) { ctx.strokeStyle = "#111"; ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(20, 0); ctx.stroke(); return; }
+  const [w, h] = { 1: [17, 8], 2: [26, 15], 3: [34, 25], 4: [16, 20] }[m];
+  ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, 0, 7); ctx.fillStyle = "#2a0d0d"; ctx.fill(); ctx.clip();
+  if (m === 2 || m === 3) { ctx.fillStyle = "#fff"; ctx.fillRect(-w, -h, w * 2, h * 0.5); }
+  if (m === 3) { ctx.fillStyle = "#c8443f"; ctx.beginPath(); ctx.ellipse(0, h, w * 0.6, h * 0.55, 0, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+/* Bouche animée posée sur une image importée ou générée : un cache de la couleur de peau recouvre la bouche d'origine */
+function drawBoucheImg(ctx, cx, cy, u, m, col) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(u / 34, u / 34); ombre(ctx, false);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, 46, 33, 0, 0, 7); ctx.fill(); drawBouche(ctx, m); ctx.restore();
+}
+const TEINTES = new WeakMap();
+function teinte(im, fx, fy, def) {             /* couleur relevée juste au-dessus de la bouche */
+  let c = TEINTES.get(im); if (!c) TEINTES.set(im, c = {}); const k = fx.toFixed(3) + "|" + fy.toFixed(3); if (c[k]) return c[k];
+  try { const cv = document.createElement("canvas"); cv.width = cv.height = 1; const x = cv.getContext("2d");
+    x.drawImage(im, Math.max(0, fx * im.naturalWidth - 3), Math.max(0, fy * im.naturalHeight - 3), 6, 6, 0, 0, 1, 1);
+    const d = x.getImageData(0, 0, 1, 1).data; c[k] = d[3] > 120 ? "rgb(" + d[0] + "," + d[1] + "," + d[2] + ")" : def; } catch (e) { c[k] = def; }
+  return c[k];
+}
+function shade(hex, d) { const n = parseInt(String(hex).replace("#", ""), 16) || 0; const c = v => Math.max(0, Math.min(255, v + d)); return "rgb(" + c(n >> 16) + "," + c((n >> 8) & 255) + "," + c(n & 255) + ")"; }
+
+/* Décors prédéfinis en couches de papier */
+function drawLieu(ctx, l) {
+  const pr = (l && l.preset) || "neige", G = 900; /* G = ligne de sol */
+  const R = (c, x, y, w, h) => forme(ctx, c, () => ctx.rect(x, y, w, h));
+  if (pr === "neige") {
+    ctx.fillStyle = "#8fd0ee"; ctx.fillRect(0, 0, W, H);
+    forme(ctx, "#e9f3f7", () => { ctx.moveTo(0, 620); ctx.lineTo(330, 300); ctx.lineTo(640, 600); ctx.lineTo(980, 250); ctx.lineTo(1400, 610); ctx.lineTo(1700, 340); ctx.lineTo(W, 560); ctx.lineTo(W, 900); ctx.lineTo(0, 900); });
+    for (let i = 0; i < 7; i++) { const x = 130 + i * 280, y = 640 + (i % 2) * 40; forme(ctx, "#2f7d4a", () => { ctx.moveTo(x, y - 190); ctx.lineTo(x + 75, y); ctx.lineTo(x - 75, y); }); R("#6b4a2b", x - 12, y, 24, 40); }
+    forme(ctx, "#fff", () => ctx.rect(0, 760, W, 340));
+    R("#7a7f88", 1560, 430, 18, 440); forme(ctx, "#f4c430", () => rr(ctx, 1480, 380, 180, 120, 14));
+    ctx.fillStyle = "#222"; ctx.font = "bold 50px Arial"; ctx.textAlign = "center"; ctx.fillText("BUS", 1570, 458);
+  } else if (pr === "classe") {
+    ctx.fillStyle = "#e8d7a8"; ctx.fillRect(0, 0, W, H);
+    forme(ctx, "#7a5230", () => rr(ctx, 380, 120, 1160, 470, 10)); forme(ctx, "#2f5d44", () => ctx.rect(410, 150, 1100, 410));
+    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(480, 250); ctx.lineTo(900, 250); ctx.moveTo(480, 320); ctx.lineTo(1100, 320); ctx.moveTo(480, 390); ctx.lineTo(820, 390); ctx.stroke();
+    R("#9a6b3f", 0, 780, W, 300);
+    for (let i = 0; i < 3; i++) { R("#c99a5b", 120 + i * 640, 800, 400, 34); R("#7a5230", 150 + i * 640, 834, 22, 150); R("#7a5230", 468 + i * 640, 834, 22, 150); }
+    forme(ctx, "#fff", () => ctx.arc(1730, 170, 60, 0, 7)); ctx.strokeStyle = "#222"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(1730, 170); ctx.lineTo(1730, 128); ctx.moveTo(1730, 170); ctx.lineTo(1760, 180); ctx.stroke();
+  } else if (pr === "salon") {
+    ctx.fillStyle = "#c9a3b5"; ctx.fillRect(0, 0, W, H);
+    forme(ctx, "#fdf6d8", () => rr(ctx, 180, 150, 330, 250, 8)); forme(ctx, "#8fd0ee", () => ctx.rect(205, 175, 280, 200));
+    forme(ctx, "#b7652e", () => rr(ctx, 1300, 170, 300, 210, 8)); forme(ctx, "#f1e2b6", () => ctx.rect(1325, 195, 250, 160));
+    R("#8a6a4a", 0, 790, W, 290);
+    forme(ctx, "#a33d3d", () => rr(ctx, 520, 520, 880, 300, 40)); forme(ctx, "#c24f4f", () => rr(ctx, 570, 640, 780, 150, 26));
+    forme(ctx, "#a33d3d", () => rr(ctx, 470, 600, 120, 230, 30)); forme(ctx, "#a33d3d", () => rr(ctx, 1330, 600, 120, 230, 30));
+    R("#333", 1560, 560, 240, 170); R("#5f8fb0", 1578, 578, 204, 134); R("#555", 1660, 730, 40, 60);
+  } else if (pr === "bureau") {
+    ctx.fillStyle = "#b9c2cc"; ctx.fillRect(0, 0, W, H);
+    forme(ctx, "#fff", () => rr(ctx, 1150, 130, 560, 360, 8)); forme(ctx, "#9fd3f0", () => ctx.rect(1175, 155, 510, 310));
+    R("#fff", 1420, 155, 14, 310); R("#6f7885", 0, 800, W, 280);
+    forme(ctx, "#8b5e34", () => rr(ctx, 260, 620, 900, 46, 8)); R("#6e4826", 300, 666, 30, 230); R("#6e4826", 1090, 666, 30, 230);
+    R("#2b2f38", 560, 430, 300, 190); R("#7fb7d9", 578, 448, 264, 154); R("#2b2f38", 690, 606, 40, 20);
+    forme(ctx, "#f4f1e6", () => rr(ctx, 200, 170, 260, 330, 6)); ctx.fillStyle = "#c33"; ctx.fillRect(230, 210, 200, 16); ctx.fillStyle = "#777"; for (let i = 0; i < 6; i++) ctx.fillRect(230, 260 + i * 34, 200 - (i % 3) * 40, 10);
+  } else { /* rue */
+    ctx.fillStyle = "#9fd3f0"; ctx.fillRect(0, 0, W, H);
+    const cols = ["#d98c5f", "#7fa7c9", "#e3c565", "#a98fc0", "#8fbf8a"];
+    for (let i = 0; i < 5; i++) { const x = i * 390 - 10, h = 420 + (i % 3) * 90; forme(ctx, cols[i], () => ctx.rect(x, 800 - h, 370, h));
+      for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { ctx.fillStyle = "#fdf6d8"; ctx.fillRect(x + 40 + a * 105, 830 - h + b * 110, 70, 70); } }
+    R("#b9b9b9", 0, 800, W, 70); R("#4a4d55", 0, 870, W, 210);
+    ctx.fillStyle = "#f4f1e6"; for (let i = 0; i < 8; i++) ctx.fillRect(60 + i * 250, 1000, 130, 14);
+  }
+  ctx.fillStyle = "rgba(0,0,0,.06)"; ctx.fillRect(0, G, W, 6);
+}
+function drawObjet(ctx, o, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); const c = o.couleur;
+  if (o.forme === "telephone") { forme(ctx, "#222", () => rr(ctx, -34, -130, 68, 130, 10)); forme(ctx, c, () => ctx.rect(-27, -118, 54, 94)); }
+  else if (o.forme === "tasse") { forme(ctx, c, () => { ctx.arc(46, -52, 26, 0, 7); }); forme(ctx, c, () => rr(ctx, -45, -100, 90, 100, 10)); ctx.fillStyle = "#3b2416"; ctx.fillRect(-36, -96, 72, 10); }
+  else if (o.forme === "panneau") { forme(ctx, "#7a5230", () => ctx.rect(-9, -250, 18, 250)); forme(ctx, c, () => rr(ctx, -130, -330, 260, 130, 10)); }
+  else if (o.forme === "console") { forme(ctx, c, () => rr(ctx, -110, -80, 220, 80, 16)); forme(ctx, "#111", () => ctx.arc(-62, -42, 20, 0, 7)); ctx.fillStyle = "#e2574c"; ctx.beginPath(); ctx.arc(52, -52, 11, 0, 7); ctx.arc(82, -34, 11, 0, 7); ctx.fill(); }
+  else { forme(ctx, c, () => ctx.rect(-90, -140, 180, 140)); forme(ctx, shade(c, -30), () => { ctx.moveTo(-90, -140); ctx.lineTo(-50, -180); ctx.lineTo(130, -180); ctx.lineTo(90, -140); }); ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.fillRect(-10, -140, 20, 140); }
+  ctx.restore();
+}
+function poserGrain(ctx, w, h) { ctx.save(); ctx.globalAlpha = 0.1; ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = ctx.createPattern(grain, "repeat"); ctx.fillRect(0, 0, w, h); ctx.restore(); }
+
+/* Cache d'images */
+const IMG = new Map();
+function getImg(src) {
+  if (!src) return null; let im = IMG.get(src);
+  if (!im) { im = new Image(); if (!src.startsWith("data:")) im.crossOrigin = "anonymous"; im.onload = () => { drawThumbs(); if (!PLAY.on) drawStage(PLAY.t); }; im.src = src; IMG.set(src, im); }
+  return im.complete && im.naturalWidth ? im : null;
+}
+function drawContain(ctx, im, x, y, hTarget) { const k = hTarget / im.naturalHeight, w = im.naturalWidth * k; ctx.drawImage(im, x - w / 2, y - hTarget, w, hTarget); }
+
+/* =====================================================================
+   MODULE 4 : MOTEUR DE RENDU ET TIMELINE
+   ===================================================================== */
+const T_AVANT = 0.35, T_APRES = 0.7;         /* silence avant et après la réplique */
+/* Temps de parole calculé sur le nombre de lettres (ou sur la durée du fichier audio importé) */
+function nbLettres(pl) { return ((pl.dialogue || "").match(/[\p{L}\p{N}]/gu) || []).length; }
+function tempsParole(pl) {
+  if (!pl.dialogue) return 0;
+  const loc = byId(P.persos, pl.locuteur);
+  if (pl.audio && pl.audioDur > 0) return pl.audioDur / ((loc && +loc.pitch) || 1);
+  const pauses = (pl.dialogue.match(/[,;:.!?…]/g) || []).length;
+  return Math.max(0.5, nbLettres(pl) * (+P.cfg.lettre || 0.07) + pauses * 0.18);
+}
+function dureeAuto(pl) { return pl.dialogue ? Math.round((T_AVANT + tempsParole(pl) + T_APRES) * 10) / 10 : 2.5; }
+function dureePlan(pl) { return pl.duree > 0 ? +pl.duree : dureeAuto(pl); }
+/* Forme de la bouche à l'instant tLoc : suit les lettres du dialogue, -1 si le personnage ne parle pas */
+function formeBouche(pl, tLoc) {
+  if (!pl.dialogue || !pl.locuteur || tLoc < T_AVANT) return -1;
+  const tp = tempsParole(pl), u = Math.floor((tLoc - T_AVANT) * FPS_ANIM) / FPS_ANIM; if (u >= tp) return -1;
+  const txt = pl.dialogue, ch = (txt[Math.min(txt.length - 1, Math.floor(u / tp * txt.length))] || " ").toLowerCase().normalize("NFD")[0];
+  if (ch === "a") return 3; if (ch === "o" || ch === "u") return 4; if (ch === "e" || ch === "i" || ch === "y") return 2;
+  if (ch === "m" || ch === "b" || ch === "p") return 0; return /[a-z0-9]/.test(ch) ? 1 : 0;
+}
+function timeline() { let t = 0; return P.plans.map(pl => { const d = dureePlan(pl), o = { pl, start: t, end: t + d, d }; t += d; return o; }); }
+const dureeTotale = () => { const tl = timeline(); return tl.length ? tl[tl.length - 1].end : 0; };
+
+/* Position (x, y, échelle) de chaque élément d'un plan : automatique, ou saisie dans le plan */
+function posDe(pl, id, i, n, obj) {
+  const a = obj ? { x: 170 + i * 230, y: 935, s: 1 } : { x: Math.round(W * (i + 1) / (n + 1)), y: 940, s: n > 4 ? 0.78 : 1 };
+  const o = (pl.pos || {})[id] || {};
+  return { x: o.x !== "" && o.x != null ? +o.x : a.x, y: o.y !== "" && o.y != null ? +o.y : a.y, s: o.s !== "" && o.s != null ? +o.s : a.s };
+}
+function drawPlan(ctx, pl, tLoc, d) {
+  const frame = Math.floor(tLoc * FPS_ANIM);                     /* animation sur 12 images par seconde */
+  const ps = pl.persos.map(id => byId(P.persos, id)).filter(Boolean);
+  const os = pl.objets.map(id => byId(P.objets, id)).filter(Boolean);
+  const m = formeBouche(pl, tLoc);                               /* -1 : personne ne parle */
+  const full = pl.useImg && getImg(pl.img);
+  let fx = W / 2, fy = H / 2, z = 1;
+  const iLoc = ps.findIndex(p => p.id === pl.locuteur);
+  if (!full) { if (pl.cadrage === "Plan moyen") z = 1.3; else if (pl.cadrage === "Gros plan") z = 1.9; else if (pl.cadrage === "Champ" || pl.cadrage === "Contre-champ") z = 1.5; }
+  if (z > 1) { const q = iLoc >= 0 ? posDe(pl, ps[iLoc].id, iLoc, ps.length) : { x: W / 2, y: 940, s: 1 }; fx = q.x + (pl.cadrage === "Champ" ? 120 : pl.cadrage === "Contre-champ" ? -120 : 0); fy = q.y - (z > 1.6 ? 290 : 240) * q.s; }
+  fx = Math.max(W / 2 / z, Math.min(W - W / 2 / z, fx)); fy = Math.max(H / 2 / z, Math.min(H - H / 2 / z, fy));
+  let sx = 0, sy = 0; if (pl.shake && tLoc < Math.min(1.2, d)) { sx = (rnd(frame * 3.1) - 0.5) * 46; sy = (rnd(frame * 7.7) - 0.5) * 34; }
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(W / 2 + sx, H / 2 + sy); ctx.scale(z * (pl.shake ? 1.04 : 1), z * (pl.shake ? 1.04 : 1)); ctx.translate(-fx, -fy);
+  if (full) {                                                     /* image complète du plan, avec bouche animée si elle a été placée */
+    const g = cadreImg(full), jx = (rnd(frame) - 0.5) * 3, jy = (rnd(frame + 9) - 0.5) * 3 - (m >= 2 ? 3 : 0);
+    ctx.drawImage(full, g.x + jx, g.y + jy, g.w, g.h);
+    if (m >= 0 && pl.by != null) drawBoucheImg(ctx, g.x + jx + pl.bx / 100 * g.w, g.y + jy + pl.by / 100 * g.h, (pl.bs || 3) / 100 * g.h, m, teinte(full, pl.bx / 100, (pl.by - (pl.bs || 3) * 1.3) / 100, "#f5cfa6"));
+  } else {
+    const l = byId(P.lieux, pl.lieu), li = l && getImg(l.img);
+    if (li) { const g = cadreImg(li); ctx.drawImage(li, g.x, g.y, g.w, g.h); }
+    else if (l) drawLieu(ctx, l); else { ctx.fillStyle = "#d8cfae"; ctx.fillRect(0, 0, W, H); }
+    const devant = pl.devant || [];
+    const poserObjets = av => os.forEach((o, i) => { if (devant.includes(o.id) !== av) return; const q = posDe(pl, o.id, i, os.length, true), im = getImg(o.img); ombre(ctx, false);
+      if (im) { ctx.save(); ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowOffsetX = 6; ctx.shadowOffsetY = 6; drawContain(ctx, im, q.x, q.y, 170 * q.s); ctx.restore(); } else drawObjet(ctx, o, q.x, q.y, q.s); });
+    poserObjets(false);                                           /* objets derrière les personnages */
+    ps.forEach((p, i) => {
+      const q = posDe(pl, p.id, i, ps.length), mm = p.id === pl.locuteur ? m : -1;
+      const jx = (rnd(frame * 1.3 + i * 17) - 0.5) * 3, jy = (rnd(frame * 2.9 + i * 5) - 0.5) * 3; /* tremblement stop-motion */
+      const im = getImg(p.img);
+      if (im) { const hT = 440 * q.s, w = im.naturalWidth * hT / im.naturalHeight, x0 = q.x + jx - w / 2, y0 = q.y + jy - (mm >= 2 ? 10 : 0) - hT;
+        ctx.save(); ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowOffsetX = 8; ctx.shadowOffsetY = 8; ctx.drawImage(im, x0, y0, w, hT); ctx.restore();
+        if (mm >= 0) drawBoucheImg(ctx, x0 + p.bx / 100 * w, y0 + p.by / 100 * hT, p.bs / 100 * hT, mm, teinte(im, p.bx / 100, (p.by - p.bs * 1.3) / 100, p.peau)); }
+      else drawPerso(ctx, p, q.x + jx, q.y + jy, q.s, { m: mm, bounce: mm >= 2 ? 8 : 0, expr: p.id === pl.locuteur ? pl.expr : "neutre" });
+    });
+    poserObjets(true);                                            /* objets devant les personnages */
+  }
+  ctx.restore(); poserGrain(ctx, W, H);
+  if (P.cfg.subtitles && pl.dialogue && tLoc > 0.2) {              /* sous-titres */
+    const loc = byId(P.persos, pl.locuteur), txt = (loc ? loc.nom.toUpperCase() + " : " : "") + pl.dialogue;
+    ctx.font = "bold 46px Arial"; ctx.textAlign = "center"; const lines = []; let cur = "";
+    txt.split(/\s+/).forEach(w => { if (ctx.measureText(cur + " " + w).width > W - 300 && cur) { lines.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; }); if (cur) lines.push(cur);
+    lines.slice(0, 3).forEach((ln, i, a) => { const y = H - 60 - (a.length - 1 - i) * 58; ctx.lineWidth = 10; ctx.strokeStyle = "#000"; ctx.lineJoin = "round"; ctx.strokeText(ln, W / 2, y); ctx.fillStyle = "#fff"; ctx.fillText(ln, W / 2, y); });
+  }
+}
+function cadreImg(im) { const k = Math.max(W / im.naturalWidth, H / im.naturalHeight); return { x: (W - im.naturalWidth * k) / 2, y: (H - im.naturalHeight * k) / 2, w: im.naturalWidth * k, h: im.naturalHeight * k }; }
+function drawStage(t) {
+  const c = $("stage"); if (!c) return; const ctx = c.getContext("2d"), tl = timeline();
+  if (!tl.length) { ctx.fillStyle = "#111"; ctx.fillRect(0, 0, W, H); ctx.fillStyle = "#888"; ctx.font = "44px Arial"; ctx.textAlign = "center"; ctx.fillText("Aucun plan : créez le storyboard dans l'onglet 3", W / 2, H / 2); return; }
+  const it = tl.find(x => t < x.end) || tl[tl.length - 1];
+  drawPlan(ctx, it.pl, Math.min(t - it.start, it.d - 0.001), it.d);
+  const tc = $("tc"); if (tc) tc.textContent = fmtT(Math.min(t, tl[tl.length - 1].end)) + " / " + fmtT(tl[tl.length - 1].end) + "  |  " + it.pl.id;
+}
+
+/* ---------- Audio : bruitages synthétisés et dialogues importés ---------- */
+function sfx(ac, out, type, t) {
+  const g = ac.createGain(); g.connect(out);
+  const bruit = (t0, dur, f, vol) => { const b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); const s = ac.createBufferSource(); s.buffer = b; const fl = ac.createBiquadFilter(); fl.type = "bandpass"; fl.frequency.value = f; const gg = ac.createGain(); gg.gain.value = vol; s.connect(fl); fl.connect(gg); gg.connect(g); s.start(t0); };
+  const note = (t0, f, dur, type2, vol) => { const o = ac.createOscillator(), gg = ac.createGain(); o.type = type2; o.frequency.value = f; gg.gain.setValueAtTime(vol, t0); gg.gain.exponentialRampToValueAtTime(0.001, t0 + dur); o.connect(gg); gg.connect(g); o.start(t0); o.stop(t0 + dur + 0.02); };
+  if (type === "bip") { const o = ac.createOscillator(), gg = ac.createGain(); o.frequency.value = 1000; gg.gain.value = 0.22; o.connect(gg); gg.connect(g); o.start(t + 0.4); o.stop(t + 0.95); }
+  else if (type === "pas") for (let i = 0; i < 4; i++) bruit(t + i * 0.28, 0.09, 2600, 0.7);
+  else if (type === "porte") { note(t, 70, 0.35, "sine", 0.9); bruit(t, 0.16, 500, 0.9); }
+  else if (type === "jingle") [392, 494, 587, 494, 659, 587, 784].forEach((f, i) => note(t + i * 0.13, f, 0.22, "triangle", 0.35));
+}
+const AUD = new Map(); /* dataURL audio -> AudioBuffer */
+async function bufAudio(ac, src) { if (AUD.has(src)) return AUD.get(src); const ab = await (await fetch(src)).arrayBuffer(); const b = await ac.decodeAudioData(ab); AUD.set(src, b); return b; }
+
+/* ---------- Lecture et export ---------- */
+const PLAY = { on: false, t: 0, ac: null, t0: 0, raf: 0, rec: null, last: null };
+async function lire(enregistrer) {
+  stop(); const tl = timeline(); if (!tl.length) return say("Aucun plan à lire.", true);
+  const ac = new (window.AudioContext || window.webkitAudioContext)(); PLAY.ac = ac;
+  const master = ac.createGain(); master.connect(ac.destination);
+  let dest = null, chunks = [], mime = "";
+  if (enregistrer) {
+    dest = ac.createMediaStreamDestination(); master.connect(dest);
+    const o = ac.createOscillator(), g0 = ac.createGain(); g0.gain.value = 0.0001; o.connect(g0); g0.connect(dest); o.start(); /* garde la piste audio active */
+    const flux = new MediaStream([...$("stage").captureStream(FPS_OUT).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    mime = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,opus", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+    if (!mime) { stop(); return say("Ce navigateur ne sait pas enregistrer de vidéo. Utilisez Chrome ou Edge à jour.", true); }
+    PLAY.rec = new MediaRecorder(flux, { mimeType: mime, videoBitsPerSecond: 12e6, audioBitsPerSecond: 192000 });
+    PLAY.rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    PLAY.rec.onstop = () => { const ext = mime.includes("mp4") ? "mp4" : "webm"; const b = new Blob(chunks, { type: mime.split(";")[0] });
+      telecharger(b, (P.title || "court-metrage").replace(/[^\p{L}\p{N} _.-]/gu, "") + "." + ext);
+      say(/avc1.*mp4a/.test(mime) ? "Export MP4 terminé (1920 x 1080, H.264, AAC)." : ext === "mp4" ? "Export MP4 terminé (1920 x 1080). Ce navigateur n'a pas pu encoder le son en AAC : si un lecteur refuse le fichier, ouvrez-le avec VLC." : "Export terminé en WebM : ce navigateur n'enregistre pas en MP4 H.264. Chrome ou Edge à jour sous Windows produisent un MP4."); };
+  }
+  const t0 = ac.currentTime + 0.25; PLAY.t0 = t0;
+  for (const it of tl) {
+    if (it.pl.sfx && it.pl.sfx !== "aucun") sfx(ac, master, it.pl.sfx, t0 + it.start);
+    if (it.pl.audio) try { const loc = byId(P.persos, it.pl.locuteur); const s = ac.createBufferSource(); s.buffer = await bufAudio(ac, it.pl.audio); s.playbackRate.value = loc ? +loc.pitch || 1 : 1; s.connect(master); s.start(t0 + it.start + T_AVANT); } catch (e) {}
+  }
+  if (PLAY.rec) PLAY.rec.start(); PLAY.on = true; PLAY.last = null; majBoutons();
+  const total = tl[tl.length - 1].end;
+  const tick = () => {
+    if (!PLAY.on) return; const t = Math.max(0, ac.currentTime - t0); PLAY.t = t;
+    if (t >= total) { drawStage(total - 0.01); return stop(true); }
+    drawStage(t);
+    const it = tl.find(x => t < x.end);               /* voix de synthèse à l'aperçu, si aucun fichier audio */
+    if (it && it !== PLAY.last) { PLAY.last = it;
+      if (!enregistrer && P.cfg.tts && it.pl.dialogue && !it.pl.audio && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(it.pl.dialogue), loc = byId(P.persos, it.pl.locuteur); u.lang = "fr-FR"; u.pitch = Math.min(2, loc ? +loc.pitch || 1 : 1); u.rate = 1.15; speechSynthesis.cancel(); speechSynthesis.speak(u); } }
+    const pr = $("prog"); if (pr) pr.value = t / total;
+    PLAY.raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+function stop(fin) {
+  cancelAnimationFrame(PLAY.raf); PLAY.on = false; if (window.speechSynthesis) speechSynthesis.cancel();
+  if (PLAY.rec && PLAY.rec.state !== "inactive") { const r = PLAY.rec, ac = PLAY.ac; setTimeout(() => { r.stop(); ac && ac.close(); }, 250); }
+  else if (PLAY.ac) PLAY.ac.close();
+  PLAY.rec = null; PLAY.ac = null; if (!fin) PLAY.t = 0; majBoutons();
+}
+function majBoutons() { const a = $("bplay"), b = $("bexp"); if (a) a.textContent = PLAY.on ? "Arrêter" : "Lire l'aperçu"; if (b) b.disabled = PLAY.on; }
+function telecharger(blob, nom) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+
+/* Timeline textuelle (les cinq pistes et les paramètres d'export) */
+function timelineTexte() {
+  const tl = timeline(), L = [];
+  L.push("BANC DE MONTAGE | " + (P.title || "Sans titre") + " | durée " + fmtT(dureeTotale()), "");
+  const piste = (nom, fn) => { L.push("== " + nom + " =="); tl.forEach(it => { const s = fn(it); if (s) L.push(fmtT(it.start) + " > " + fmtT(it.end) + " | " + it.pl.id + " | " + s); }); L.push(""); };
+  piste("PISTE VIDÉO 1 (décors PNG)", it => { const l = byId(P.lieux, it.pl.lieu); return l ? "[" + l.id + "] " + l.nom + ".png" : "fond uni"; });
+  piste("PISTE VIDÉO 2 (personnages et objets, coordonnées X/Y)", it => { const ps = it.pl.persos.map(id => byId(P.persos, id)).filter(Boolean), os = it.pl.objets.map(id => byId(P.objets, id)).filter(Boolean);
+    return ps.map((p, i) => { const q = posDe(it.pl, p.id, i, ps.length); return "[" + p.id + "] X=" + q.x + " Y=" + q.y + " échelle=" + q.s; }).concat(os.map((o, i) => { const q = posDe(it.pl, o.id, i, os.length, true); return "[" + o.id + "] X=" + q.x + " Y=" + q.y + ((it.pl.devant || []).includes(o.id) ? " (devant les personnages)" : " (derrière les personnages)"); })).join(" ; "); });
+  piste("PISTE AUDIO 1 (dialogues)", it => { if (!it.pl.dialogue) return ""; const p = byId(P.persos, it.pl.locuteur); const pc = p ? Math.round((+p.pitch - 1) * 100) : 0;
+    return fmtT(it.start + T_AVANT) + " > " + fmtT(it.start + T_AVANT + tempsParole(it.pl)) + " | " + it.pl.id + "_voix.wav | " + (p ? p.nom : "?") + " (ton : " + (it.pl.ton || "neutre") + ", hauteur " + (pc >= 0 ? "+" : "") + pc + " %) : \"" + it.pl.dialogue + "\""; });
+  piste("PISTE AUDIO 2 (bruitages)", it => it.pl.sfx && it.pl.sfx !== "aucun" ? SFXS[it.pl.sfx] : "");
+  piste("PISTE EFFETS ET TEMPS", it => "Cut franc ; animation 12 i/s (images doublées en 24 i/s) ; " + it.pl.cadrage + (it.pl.shake ? " ; tremblement de caméra" : ""));
+  L.push("== EXPORT ==", "1920 x 1080 (16:9) | H.264 | 24 i/s (animation interne sur 2 images) | audio AAC 48 kHz");
+  return L.join("\n");
+}
+
+/* =====================================================================
+   MODULE 3 : SYNOPSIS VERS STORYBOARD
+   ===================================================================== */
+const PAL = [["#7b5fc9", "#3fb6a8", "#3b4a6b", "#f4c430"], ["#f08a24", "#3b5fa8", "#5a4636", "#e9e4d4"], ["#8a4b2a", "#f4c430", "#2f5d44", "#4aa3df"], ["#3fb6a8", "#c0548f", "#444444", "#f08a24"], ["#f4c430", "#5fbf77", "#3b4a6b", "#e2574c"]];
+function nouveauPerso(o) { const i = P.persos.length % PAL.length, c = PAL[i];
+  const p = Object.assign(DEF.perso(), { id: nextId(P.persos, "PERSO"), nom: "Personnage " + (P.persos.length + 1), desc: "", tete: "ronde", peau: "#f5cfa6", coiffe: ["bonnet", "casquette", "cheveux", "bonnet", "aucune"][i], cCoiffe: c[0], cManteau: c[1], cPantalon: c[2], cMoufles: c[3] }, o || {}); P.persos.push(p); return p; }
+function nouveauLieu(o) { const l = Object.assign({ id: nextId(P.lieux, "LIEU"), nom: "Lieu " + (P.lieux.length + 1), desc: "", preset: "neige", img: null }, o || {}); P.lieux.push(l); return l; }
+function nouvelObjet(o) { const x = Object.assign({ id: nextId(P.objets, "OBJ"), nom: "Objet " + (P.objets.length + 1), desc: "", forme: "telephone", couleur: "#4aa3df", img: null }, o || {}); P.objets.push(x); return x; }
+/* Valeurs par défaut de chaque élément : servent aussi à compléter les projets des versions antérieures */
+const DEF = {
+  perso: () => ({ nom: "Personnage", desc: "", tete: "ronde", peau: "#f5cfa6", coiffe: "bonnet", cCoiffe: "#7b5fc9", cManteau: "#3fb6a8", cPantalon: "#3b4a6b", cMoufles: "#f4c430", pitch: 1.3, img: null, bx: 50, by: 38, bs: 4 }),
+  lieu: () => ({ nom: "Lieu", desc: "", preset: "neige", img: null }),
+  objet: () => ({ nom: "Objet", desc: "", forme: "boite", couleur: "#4aa3df", img: null }),
+  plan: () => ({ id: "", scene: 1, lieu: "", persos: [], objets: [], devant: [], cadrage: "Plan large", action: "", locuteur: "", ton: "", dialogue: "", expr: "neutre", sfx: "aucun", shake: false, duree: 0, videoPrompt: "", pos: {}, img: null, useImg: false, audio: null, audioDur: 0, bx: 50, by: null, bs: 3 })
+};
+function normaliser(j) {
+  if (!j || typeof j !== "object" || !["plans", "persos", "lieux", "objets"].some(k => Array.isArray(j[k]))) throw new Error("format");
+  const base = projetVide(), p = Object.assign({}, base, j); p.v = 2;
+  p.cfg = Object.assign(base.cfg, j.cfg || {}); p.structure = Object.assign(base.structure, j.structure || {});
+  const liste = (k, pre, def) => { const out = []; (Array.isArray(j[k]) ? j[k] : []).forEach(x => { if (!x || typeof x !== "object") return; const e = Object.assign(def(), x); if (!e.id || out.some(o => o.id === e.id)) e.id = nextId(out, pre); out.push(e); }); return out; };
+  p.persos = liste("persos", "PERSO", DEF.perso); p.lieux = liste("lieux", "LIEU", DEF.lieu); p.objets = liste("objets", "OBJ", DEF.objet);
+  p.persos.forEach(x => { x.tete = pick(x.tete, Object.keys(TETES), "ronde"); x.coiffe = pick(x.coiffe, Object.keys(COIFFES), "bonnet"); x.pitch = +x.pitch || 1.3; });
+  p.lieux.forEach(x => x.preset = pick(x.preset, Object.keys(PRESETS), "neige")); p.objets.forEach(x => x.forme = pick(x.forme, Object.keys(FORMES), "boite"));
+  const ok = (l, a) => (Array.isArray(a) ? a : []).filter(id => l.some(o => o.id === id));
+  p.plans = (Array.isArray(j.plans) ? j.plans : []).filter(x => x && typeof x === "object").map(x => { const e = Object.assign(DEF.plan(), x);
+    e.persos = ok(p.persos, e.persos); e.objets = ok(p.objets, e.objets); e.devant = ok(p.objets, e.devant); e.pos = e.pos && typeof e.pos === "object" ? e.pos : {};
+    if (!p.lieux.some(l => l.id === e.lieu)) e.lieu = ""; if (!p.persos.some(o => o.id === e.locuteur)) e.locuteur = "";
+    e.cadrage = pick(e.cadrage, CADRAGES, "Plan large"); e.expr = pick(e.expr, EXPRS, "neutre"); e.sfx = pick(e.sfx, Object.keys(SFXS), "aucun"); e.scene = Math.max(1, parseInt(e.scene) || 1); e.duree = +e.duree || 0; return e; });
+  const n = {}; p.plans.forEach(pl => { n[pl.scene] = (n[pl.scene] || 0) + 1; pl.id = "SCENE_" + pad(pl.scene) + "_PLAN_" + pad(n[pl.scene]); });
+  return p;
+}
+function nouveauPlan(o) { const sc = (o && o.scene) || (P.plans.length ? P.plans[P.plans.length - 1].scene : 1);
+  const pl = Object.assign(DEF.plan(), { scene: sc, lieu: P.lieux[0] ? P.lieux[0].id : "", persos: P.persos.slice(0, 2).map(p => p.id), locuteur: P.persos[0] ? P.persos[0].id : "" }, o || {});
+  P.plans.push(pl); renumeroter(); return pl; }
+function renumeroter() { const n = {}; P.plans.forEach(pl => { n[pl.scene] = (n[pl.scene] || 0) + 1; pl.id = "SCENE_" + pad(pl.scene) + "_PLAN_" + pad(n[pl.scene]); }); }
+const pick = (v, list, def) => list.includes(v) ? v : def;
+const hex = (v, def) => /^#[0-9a-f]{6}$/i.test(v || "") ? v : def;
+
+/* Découpage par l'IA : le modèle texte renvoie la bible et les plans en JSON */
+async function decouperIA() {
+  const ask = "Tu es scénariste d'un court-métrage d'animation satirique en papier découpé. À partir du synopsis ci-dessous, réponds UNIQUEMENT par un objet JSON valide, sans texte autour, de la forme :\n" +
+    '{"titre":"","structure":{"intro":"","perturb":"","dev":"","chute":""},' +
+    '"personnages":[{"nom":"","desc":"description visuelle courte EN ANGLAIS","tete":"ronde|ovale|carree","peau":"#hex","coiffe":"bonnet|casquette|cheveux|aucune","cCoiffe":"#hex","cManteau":"#hex","cPantalon":"#hex","cMoufles":"#hex","pitch":1.3}],' +
+    '"lieux":[{"nom":"","desc":"description du décor EN ANGLAIS","preset":"neige|classe|salon|bureau|rue"}],' +
+    '"objets":[{"nom":"","desc":"EN ANGLAIS","forme":"telephone|tasse|boite|panneau|console","couleur":"#hex"}],' +
+    '"plans":[{"scene":1,"lieu":"nom du lieu","persos":["noms"],"objets":["noms"],"cadrage":"Plan large|Plan moyen|Gros plan|Champ|Contre-champ","action":"en français","locuteur":"nom","ton":"aigu, rapide, blasé...","dialogue":"réplique en français","expr":"neutre|content|en colère|surpris|triste|blasé","sfx":"aucun|pas|porte|bip|jingle","shake":false}]}\n' +
+    "Contraintes : personnages originaux (aucun personnage existant d'une série), 8 à 14 plans, une seule réplique courte par plan, humour satirique, chute nette. pitch entre 0.8 (grave) et 1.8 (aigu). Dialogues en français.\n" +
+    (P.persos.length ? "Personnages déjà créés à réutiliser : " + P.persos.map(p => p.nom).join(", ") + ".\n" : "") +
+    "SYNOPSIS : " + P.synopsis;
+  const raw = await genTexte(ask);
+  let j; try { j = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)); } catch (e) { throw new Error("La réponse du modèle n'est pas un JSON lisible. Relancez le découpage."); }
+  appliquerDecoupage(j);
+}
+function appliquerDecoupage(j) {
+  if (j.titre && !P.title) P.title = j.titre;
+  Object.assign(P.structure, j.structure || {});
+  const key = s => String(s || "").trim().toLowerCase();
+  (j.personnages || []).forEach(c => { if (!P.persos.some(p => key(p.nom) === key(c.nom))) nouveauPerso({ nom: c.nom || "Sans nom", desc: c.desc || "", tete: pick(c.tete, Object.keys(TETES), "ronde"), peau: hex(c.peau, "#f5cfa6"), coiffe: pick(c.coiffe, Object.keys(COIFFES), "bonnet"), cCoiffe: hex(c.cCoiffe, "#4aa3df"), cManteau: hex(c.cManteau, "#e2574c"), cPantalon: hex(c.cPantalon, "#3b4a6b"), cMoufles: hex(c.cMoufles, "#f4c430"), pitch: Math.max(0.6, Math.min(2, +c.pitch || 1.3)) }); });
+  (j.lieux || []).forEach(c => { if (!P.lieux.some(l => key(l.nom) === key(c.nom))) nouveauLieu({ nom: c.nom || "Lieu", desc: c.desc || "", preset: pick(c.preset, Object.keys(PRESETS), "rue") }); });
+  (j.objets || []).forEach(c => { if (!P.objets.some(o => key(o.nom) === key(c.nom))) nouvelObjet({ nom: c.nom || "Objet", desc: c.desc || "", forme: pick(c.forme, Object.keys(FORMES), "boite"), couleur: hex(c.couleur, "#4aa3df") }); });
+  const idP = n => (P.persos.find(p => key(p.nom) === key(n)) || {}).id, idL = n => (P.lieux.find(l => key(l.nom) === key(n)) || {}).id, idO = n => (P.objets.find(o => key(o.nom) === key(n)) || {}).id;
+  P.plans = [];
+  (j.plans || []).forEach(c => { const ps = (c.persos || []).map(idP).filter(Boolean), loc = idP(c.locuteur); if (loc && !ps.includes(loc)) ps.push(loc);
+    nouveauPlan({ scene: Math.max(1, parseInt(c.scene) || 1), lieu: idL(c.lieu) || (P.lieux[0] || {}).id || "", persos: ps, objets: (c.objets || []).map(idO).filter(Boolean), cadrage: pick(c.cadrage, CADRAGES, "Plan large"), action: c.action || "", locuteur: loc || ps[0] || "", ton: c.ton || "", dialogue: c.dialogue || "", expr: pick(c.expr, EXPRS, "neutre"), sfx: pick(c.sfx, Object.keys(SFXS), "aucun"), shake: !!c.shake }); });
+  renumeroter();
+}
+/* Découpage local, sans IA : une phrase du synopsis = un plan, les personnages parlent à tour de rôle */
+function decouperLocal() {
+  const phrases = P.synopsis.split(/(?<=[.!?…])\s+/).map(s => s.trim()).filter(s => s.length > 3);
+  if (!phrases.length) throw new Error("Écrivez d'abord le synopsis.");
+  if (!P.persos.length) { nouveauPerso({ nom: "Tim" }); nouveauPerso({ nom: "Léa" }); }
+  if (!P.lieux.length) nouveauLieu({ nom: "Arrêt de bus enneigé", preset: "neige", desc: "snowy small town bus stop with mountains and pine trees" });
+  const n = phrases.length, q = Math.max(1, Math.round(n / 4));
+  P.structure = { intro: phrases.slice(0, q).join(" "), perturb: phrases.slice(q, 2 * q).join(" "), dev: phrases.slice(2 * q, Math.max(2 * q, n - 1)).join(" "), chute: phrases[n - 1] };
+  P.plans = [];
+  phrases.forEach((ph, i) => { const m = ph.match(/[«"“]([^»"”]+)[»"”]/), loc = P.persos[i % P.persos.length];
+    const cite = P.persos.find(p => ph.toLowerCase().includes(p.nom.toLowerCase())) || loc;
+    nouveauPlan({ scene: 1 + Math.floor(i / Math.max(1, Math.ceil(n / 3))), action: ph, locuteur: cite.id, dialogue: m ? m[1] : "", cadrage: i === 0 ? "Plan large" : i === n - 1 ? "Gros plan" : ["Plan moyen", "Plan large", "Gros plan"][i % 3], expr: /!/.test(ph) ? "en colère" : /\?/.test(ph) ? "surpris" : "neutre", shake: /!!|cri|hurle|explos/i.test(ph), sfx: i === 0 ? "jingle" : "aucun", persos: P.persos.slice(0, 4).map(p => p.id) }); });
+}
+
+/* =====================================================================
+   INTERFACE
+   ===================================================================== */
+const opt = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${esc(k)}"${k === v ? " selected" : ""}>${esc(t)}</option>`).join("");
+const optL = (a, v) => a.map(k => `<option${k === v ? " selected" : ""}>${esc(k)}</option>`).join("");
+const fld = (lab, path, val, type, cls) => `<label class="${cls || ""}">${lab}<input data-b="${path}" type="${type || "text"}" value="${esc(val)}"${type === "number" ? ' step="any"' : ""}></label>`;
+const busy = k => UI.busy[k] ? " disabled" : "";
+
+function render() {
+  $("nav").innerHTML = TABS.map((t, i) => `<button class="${i === UI.tab ? "on" : ""}" data-a="tab" data-i="${i}">${t}</button>`).join("");
+  $("badge").textContent = (UI.key ? "Clé API saisie" : "Mode sans clé (dessin local)") + " | " + P.persos.length + " personnage(s), " + P.lieux.length + " lieu(x), " + P.plans.length + " plan(s)";
+  if (document.activeElement !== $("title")) $("title").value = P.title;
+  $("main").innerHTML = [vConfig, vBible, vStory, vMontage, vProjet][UI.tab]();
+  drawThumbs(); if (UI.tab === 3) { drawStage(PLAY.t); majBoutons(); }
+}
+
+function vConfig() {
+  const im = UI.imgModels.length ? UI.imgModels : KNOWN_IMG, tx = UI.txtModels.length ? UI.txtModels : KNOWN_TXT;
+  return `<h2>Configuration de l'API et des modèles</h2>
+  <p class="hint">La clé reste dans ce navigateur : elle n'est jamais écrite dans le fichier de projet. Sans clé, l'application fonctionne quand même : personnages, décors et objets sont dessinés localement en papier découpé, et vous pouvez importer vos propres images PNG.</p>
+  <div class="card"><h3>Connexion Agnes AI</h3>
+    <div class="row"><label>Clé API (commence par « sk »)<input id="key" type="password" value="${esc(UI.key)}" placeholder="sk..." autocomplete="off"></label>
+      ${fld("Adresse de base de l'API", "cfg.base", P.cfg.base)}</div>
+    <div class="row"><label class="chk"><input id="remember" type="checkbox"${UI.remember ? " checked" : ""}> Mémoriser la clé sur cet ordinateur</label>
+      <button class="b" data-a="detect"${busy("detect")}>Détecter les modèles</button></div>
+    <div class="row"><label>Modèle d'image<select data-b="cfg.imgModel">${optL(im.includes(P.cfg.imgModel) ? im : [P.cfg.imgModel].concat(im), P.cfg.imgModel)}</select></label>
+      <label>Modèle de texte (découpage du synopsis)<select data-b="cfg.txtModel">${optL(tx.includes(P.cfg.txtModel) ? tx : [P.cfg.txtModel].concat(tx), P.cfg.txtModel)}</select></label>
+      <label class="sm">Définition<select data-b="cfg.size">${optL(["1K", "2K", "4K"], P.cfg.size)}</select></label></div>
+    <p class="hint">${UI.imgModels.length ? "Modèles détectés sur votre compte." : "Liste par défaut des modèles Agnes connus. Cliquez sur « Détecter les modèles » pour lire ceux de votre compte."}</p></div>
+  <div class="card"><h3>Prompt de style global (ajouté à chaque génération)</h3>
+    <textarea class="pr" data-b="cfg.style">${esc(P.cfg.style)}</textarea>
+    <div class="row"><button class="b g" data-a="styleReset">Rétablir le style par défaut</button></div></div>`;
+}
+
+function carteImg(kind, i, x, promptTxt, w, h) {
+  const k = kind + ":" + i;
+  return `<div class="two"><div class="l"><canvas class="th" data-thumb="${k}" width="${w}" height="${h}"></canvas></div>
+    <div class="rr"><label>Prompt image de référence<textarea class="pr" readonly>${esc(promptTxt)}</textarea></label>
+    <div class="row"><button class="b" data-a="gen" data-k="${k}"${busy(k)}>${UI.busy[k] ? "Génération..." : "Générer l'image (API)"}</button>
+      <button class="b g" data-a="copy" data-k="${k}">Copier le prompt</button>
+      <button class="b g" data-a="imp" data-k="${k}">Importer une image</button>
+      ${x.img ? `<button class="b g" data-a="dl" data-k="${k}">Télécharger</button>${kind !== "lieux" ? `<button class="b g" data-a="key" data-k="${k}">Détourer le fond vert</button>` : ""}<button class="b r" data-a="noimg" data-k="${k}">Retirer l'image</button>` : ""}</div></div></div>`;
+}
+function vBible() {
+  return `<h2>Bible graphique</h2>
+  <p class="hint">Chaque élément reçoit un identifiant unique réutilisé dans le storyboard. Tant qu'un élément n'a pas d'image, il est dessiné localement à partir de ses couleurs. Les personnages et objets générés sur fond vert sont détourés automatiquement.</p>
+  <h3>Personnages <button class="b" data-a="addP">Ajouter un personnage</button></h3>
+  ${P.persos.map((p, i) => `<div class="card"><div class="row"><span class="id">[${p.id}]</span>${fld("Nom", `persos.${i}.nom`, p.nom)}
+      <label>Forme de la tête<select data-b="persos.${i}.tete">${opt({ ronde: "Ronde", ovale: "Ovale large", carree: "Carrée arrondie" }, p.tete)}</select></label>
+      <label>Coiffe<select data-b="persos.${i}.coiffe">${opt({ bonnet: "Bonnet à pompon", casquette: "Casquette", cheveux: "Cheveux en papier", aucune: "Aucune" }, p.coiffe)}</select></label>
+      <label class="sm">Voix (hauteur)<input data-b="persos.${i}.pitch" type="number" min="0.6" max="2" step="0.1" value="${p.pitch}"></label>
+      <button class="b r" data-a="delP" data-i="${i}">Supprimer</button></div>
+    <div class="row">${fld("Peau", `persos.${i}.peau`, p.peau, "color", "sm")}${fld("Coiffe", `persos.${i}.cCoiffe`, p.cCoiffe, "color", "sm")}${fld("Manteau", `persos.${i}.cManteau`, p.cManteau, "color", "sm")}${fld("Pantalon", `persos.${i}.cPantalon`, p.cPantalon, "color", "sm")}${fld("Moufles", `persos.${i}.cMoufles`, p.cMoufles, "color", "sm")}
+      ${fld("Détails visuels (en anglais de préférence, pour le prompt)", `persos.${i}.desc`, p.desc)}</div>
+    ${carteImg("persos", i, p, promptPerso(p), 200, 240)}
+    ${p.img ? `<div class="row"><b style="flex:none">Bouche animée :</b>${fld("Position X (%)", `persos.${i}.bx`, p.bx, "number", "sm")}${fld("Position Y (%)", `persos.${i}.by`, p.by, "number", "sm")}${fld("Taille (%)", `persos.${i}.bs`, p.bs, "number", "sm")}<span class="hint" style="flex:1;margin:0">Cliquez sur la vignette à l'endroit de la bouche : elle s'animera à cet endroit quand le personnage parle.</span></div>` : ""}</div>`).join("") || `<p class="hint">Aucun personnage pour l'instant.</p>`}
+  <h3>Lieux <button class="b" data-a="addL">Ajouter un lieu</button></h3>
+  ${P.lieux.map((l, i) => `<div class="card"><div class="row"><span class="id">[${l.id}]</span>${fld("Nom", `lieux.${i}.nom`, l.nom)}
+      <label>Décor local de repli<select data-b="lieux.${i}.preset">${opt(PRESETS, l.preset)}</select></label>
+      <button class="b r" data-a="delL" data-i="${i}">Supprimer</button></div>
+    <div class="row">${fld("Description du décor (couches : arrière-plan, plan moyen, premier plan)", `lieux.${i}.desc`, l.desc)}</div>
+    ${carteImg("lieux", i, l, promptLieu(l), 320, 180)}</div>`).join("") || `<p class="hint">Aucun lieu pour l'instant.</p>`}
+  <h3>Objets <button class="b" data-a="addO">Ajouter un objet</button></h3>
+  ${P.objets.map((o, i) => `<div class="card"><div class="row"><span class="id">[${o.id}]</span>${fld("Nom", `objets.${i}.nom`, o.nom)}
+      <label>Forme locale de repli<select data-b="objets.${i}.forme">${opt(FORMES, o.forme)}</select></label>${fld("Couleur", `objets.${i}.couleur`, o.couleur, "color", "sm")}
+      <button class="b r" data-a="delO" data-i="${i}">Supprimer</button></div>
+    <div class="row">${fld("Description de l'objet", `objets.${i}.desc`, o.desc)}</div>
+    ${carteImg("objets", i, o, promptObjet(o), 200, 180)}</div>`).join("") || `<p class="hint">Aucun objet pour l'instant.</p>`}`;
+}
+
+function vStory() {
+  const s = P.structure;
+  return `<h2>Synopsis et storyboard</h2>
+  <div class="card"><h3>Synopsis</h3>
+    <textarea data-b="synopsis" style="min-height:110px" placeholder="Racontez votre histoire en quelques phrases...">${esc(P.synopsis)}</textarea>
+    <div class="row"><button class="b" data-a="iaCut"${busy("cut")}>${UI.busy.cut ? "Découpage en cours..." : "Découper avec l'IA (clé requise)"}</button>
+      <button class="b g" data-a="localCut">Découpage local sans IA</button>
+      <button class="b g" data-a="addPlan">Ajouter un plan vide</button></div>
+    <p class="hint">L'IA crée la structure, les personnages, les lieux, les objets et tous les plans. Le découpage local fait un plan par phrase : vous complétez ensuite les dialogues. Les deux remplacent les plans existants.</p>
+    <div class="row">${["intro|Introduction", "perturb|Élément perturbateur", "dev|Développement satirique", "chute|Chute"].map(x => { const [k, t] = x.split("|"); return `<label>${t}<textarea data-b="structure.${k}">${esc(s[k])}</textarea></label>`; }).join("")}</div></div>
+  ${P.plans.map((pl, i) => { const k = "plans:" + i;
+    return `<div class="card plan"><div class="row"><span class="id">${pl.id}</span>
+      <label class="sm">Scène<input data-b="plans.${i}.scene" type="number" min="1" value="${pl.scene}"></label>
+      <label>Lieu<select data-b="plans.${i}.lieu"><option value="">(fond uni)</option>${P.lieux.map(l => `<option value="${l.id}"${l.id === pl.lieu ? " selected" : ""}>[${l.id}] ${esc(l.nom)}</option>`).join("")}</select></label>
+      <label>Cadrage<select data-b="plans.${i}.cadrage">${optL(CADRAGES, pl.cadrage)}</select></label>
+      <label class="sm">Durée (s, 0 = auto)<input data-b="plans.${i}.duree" type="number" min="0" step="0.5" value="${pl.duree}"></label>
+      <button class="b g" data-a="upPlan" data-i="${i}">Monter</button><button class="b g" data-a="dupPlan" data-i="${i}">Dupliquer</button><button class="b r" data-a="delPlan" data-i="${i}">Supprimer</button></div>
+    <div class="two"><div class="l"><canvas class="th" data-thumb="${k}" width="384" height="216"></canvas></div><div class="rr">
+      <div class="tags"><b>Personnages :</b>${P.persos.map(p => `<label class="chk"><input type="checkbox" data-tog="plans.${i}.persos" value="${p.id}"${pl.persos.includes(p.id) ? " checked" : ""}> ${esc(p.nom)}</label>`).join("") || " aucun dans la bible"}</div>
+      ${P.objets.length ? `<div class="tags"><b>Objets :</b>${P.objets.map(o => `<label class="chk"><input type="checkbox" data-tog="plans.${i}.objets" value="${o.id}"${pl.objets.includes(o.id) ? " checked" : ""}> ${esc(o.nom)}</label>${pl.objets.includes(o.id) ? `<select data-couche="${i}|${o.id}" style="width:auto;padding:3px 6px"><option value="0">derrière les personnages</option><option value="1"${(pl.devant || []).includes(o.id) ? " selected" : ""}>devant les personnages</option></select>` : ""}`).join("")}</div>` : ""}
+      <div class="row">${fld("Action", `plans.${i}.action`, pl.action)}</div>
+      <div class="row"><label>Qui parle<select data-b="plans.${i}.locuteur"><option value="">(personne)</option>${P.persos.map(p => `<option value="${p.id}"${p.id === pl.locuteur ? " selected" : ""}>${esc(p.nom)}</option>`).join("")}</select></label>
+        ${fld("Ton de la voix", `plans.${i}.ton`, pl.ton)}<label>Expression<select data-b="plans.${i}.expr">${optL(EXPRS, pl.expr)}</select></label></div>
+      <div class="row">${fld("Dialogue", `plans.${i}.dialogue`, pl.dialogue)}</div>
+      <p class="hint" style="margin:0 0 8px">${pl.dialogue ? `Temps de parole : ${tempsParole(pl).toFixed(1).replace(".", ",")} s (${pl.audio && pl.audioDur ? "durée de la voix importée" : nbLettres(pl) + " lettres"}). Durée calculée du plan : ${dureeAuto(pl).toFixed(1).replace(".", ",")} s${pl.duree > 0 ? ", remplacée par votre durée de " + pl.duree + " s" : ""}.` : "Plan sans dialogue : 2,5 s par défaut."}</p>
+      <div class="row"><label>Bruitage<select data-b="plans.${i}.sfx">${opt(SFXS, pl.sfx)}</select></label>
+        <label class="chk"><input type="checkbox" data-b="plans.${i}.shake"${pl.shake ? " checked" : ""}> Tremblement de caméra</label>
+        <button class="b g" data-a="audio" data-i="${i}">${pl.audio ? "Remplacer la voix enregistrée" : "Importer une voix (audio)"}</button>${pl.audio ? `<button class="b r" data-a="noaudio" data-i="${i}">Retirer la voix</button>` : ""}</div>
+    </div></div>
+    <details><summary>Prompts, image du plan et positions X/Y</summary>
+      <label>Prompt image (génération)<textarea class="pr" readonly>${esc(promptPlan(pl))}</textarea></label>
+      <label>Prompt vidéo (image vers vidéo)<textarea class="pr" data-b="plans.${i}.videoPrompt" placeholder="${esc(promptVideoDefaut(pl))}">${esc(pl.videoPrompt)}</textarea></label>
+      <div class="row"><button class="b" data-a="gen" data-k="${k}"${busy(k)}>${UI.busy[k] ? "Génération..." : "Générer l'image du plan (API)"}</button>
+        <button class="b g" data-a="copy" data-k="${k}">Copier le prompt image</button><button class="b g" data-a="copyV" data-i="${i}">Copier le prompt vidéo</button><button class="b g" data-a="imp" data-k="${k}">Importer une image</button>
+        ${pl.img ? `<label class="chk"><input type="checkbox" data-b="plans.${i}.useImg"${pl.useImg ? " checked" : ""}> Utiliser cette image à la place des calques</label><button class="b g" data-a="dl" data-k="${k}">Télécharger</button><button class="b r" data-a="noimg" data-k="${k}">Retirer</button>` : ""}</div>
+      ${pl.img && pl.useImg ? `<div class="row"><b style="flex:none">Bouche animée sur l'image :</b>${pl.by != null ? fld("X (%)", `plans.${i}.bx`, pl.bx, "number", "sm") + fld("Y (%)", `plans.${i}.by`, pl.by, "number", "sm") + fld("Taille (%)", `plans.${i}.bs`, pl.bs, "number", "sm") + `<button class="b g" data-a="nobouche" data-i="${i}">Retirer la bouche</button>` : ""}<span class="hint" style="flex:1;margin:0">Cliquez sur la vignette du plan à l'endroit de la bouche du personnage qui parle.</span></div>` : ""}
+      ${pl.persos.concat(pl.objets).map((id, n) => { const isO = id.startsWith("OBJ"), list = isO ? pl.objets : pl.persos, q = posDe(Object.assign({}, pl, { pos: {} }), id, list.indexOf(id), list.length, isO), o = (pl.pos || {})[id] || {};
+        return `<div class="row"><span class="id">[${id}]</span>${["x|X", "y|Y", "s|Échelle"].map(a => { const [f, t] = a.split("|"); return `<label class="sm">${t}<input type="number" step="any" data-pos="${i}|${id}|${f}" value="${o[f] != null ? o[f] : ""}" placeholder="${q[f]}"></label>`; }).join("")}</div>`; }).join("")}
+    </details></div>`; }).join("") || `<p class="hint">Aucun plan. Lancez un découpage ou ajoutez un plan vide.</p>`}`;
+}
+
+function vMontage() {
+  const tl = timeline();
+  return `<h2>Banc de montage</h2>
+  <p class="hint">L'aperçu assemble les calques (décor, objets, personnages) en animation saccadée à 12 images par seconde. L'export enregistre le film en temps réel : gardez cet onglet affiché jusqu'à la fin.</p>
+  <div class="card"><canvas id="stage" width="${W}" height="${H}"></canvas>
+    <progress id="prog" value="0" max="1"></progress>
+    <div class="row"><button class="b" id="bplay" data-a="play">Lire l'aperçu</button><button class="b" id="bexp" data-a="export">Exporter la vidéo (1920 x 1080)</button>
+      <label class="chk"><input type="checkbox" data-b="cfg.subtitles"${P.cfg.subtitles ? " checked" : ""}> Sous-titres</label>
+      <label class="chk"><input type="checkbox" data-b="cfg.tts"${P.cfg.tts ? " checked" : ""}> Voix de synthèse à l'aperçu</label>
+      <label class="sm" style="width:150px">Secondes par lettre<input data-b="cfg.lettre" type="number" min="0.03" max="0.2" step="0.01" value="${P.cfg.lettre}"></label>
+      <span id="tc" style="color:var(--mut);font:13px Consolas,monospace"></span></div>
+    <p class="hint">La voix de synthèse du navigateur ne peut pas être enregistrée dans la vidéo : pour des voix dans l'export, importez un fichier audio par plan (onglet 3). La hauteur de voix de chaque personnage s'applique à ces fichiers. Les bruitages sont inclus dans l'export.</p></div>
+  <div class="card"><h3>Timeline (${fmtT(dureeTotale())})</h3>
+    <table><tr><th>Entrée</th><th>Sortie</th><th>Plan</th><th>Vidéo 1 : décor</th><th>Vidéo 2 : personnages et objets (X, Y)</th><th>Audio 1 : dialogue</th><th>Audio 2 : bruitage</th><th>Effets</th></tr>
+    ${tl.map((it, i) => { const pl = it.pl, l = byId(P.lieux, pl.lieu), ps = pl.persos.map(id => byId(P.persos, id)).filter(Boolean), loc = byId(P.persos, pl.locuteur);
+      return `<tr><td>${fmtT(it.start)}</td><td>${fmtT(it.end)}</td><td><a href="#" data-a="seek" data-i="${i}" style="color:var(--acc)">${pl.id}</a></td><td>${l ? "[" + l.id + "] " + esc(l.nom) : "fond uni"}</td>
+      <td>${ps.map((p, n) => { const q = posDe(pl, p.id, n, ps.length); return "[" + p.id + "] " + q.x + ", " + q.y; }).join("<br>")}${pl.objets.map((id, n) => { const q = posDe(pl, id, n, pl.objets.length, true); return "<br>[" + id + "] " + q.x + ", " + q.y + ((pl.devant || []).includes(id) ? " (devant)" : " (derrière)"); }).join("")}</td>
+      <td>${pl.dialogue ? esc((loc ? loc.nom : "?") + (pl.ton ? " (" + pl.ton + ")" : "") + " : " + pl.dialogue) + (loc ? "<br>hauteur " + (loc.pitch >= 1 ? "+" : "") + Math.round((loc.pitch - 1) * 100) + " %" : "") + (pl.audio ? "<br>fichier audio importé" : "") : ""}</td>
+      <td>${pl.sfx !== "aucun" ? SFXS[pl.sfx] : ""}</td><td>Cut franc, 12 i/s${pl.shake ? ", tremblement" : ""}<br>${pl.cadrage}</td></tr>`; }).join("")}</table>
+    <div class="row" style="margin-top:10px"><button class="b g" data-a="tlCopy">Copier la timeline en texte</button><button class="b g" data-a="tlSave">Télécharger la timeline (.txt)</button></div>
+    <p class="hint">Paramètres d'export : 1920 x 1080 (16:9), 24 images par seconde avec animation interne sur 2 images, H.264 et AAC 48 kHz quand le navigateur enregistre en MP4 (Chrome et Edge récents), sinon WebM.</p></div>`;
+}
+
+function vProjet() {
+  return `<h2>Sauvegarde et importation du projet</h2>
+  <p class="hint">Les projets enregistrés avec une version antérieure de l'application s'ouvrent normalement : ils sont mis à jour à l'ouverture. Le fichier de projet (JSON) contient la configuration des modèles, toute la bible graphique avec ses images, le storyboard et le montage. Il ne contient jamais votre clé API. Le projet en cours est aussi mémorisé automatiquement dans ce navigateur.</p>
+  <div class="card"><div class="row"><button class="b" data-a="save">Enregistrer le projet (.json)</button><button class="b g" data-a="load">Ouvrir un projet (.json)</button>
+    <button class="b g" data-a="savePrompts">Télécharger tous les prompts (.txt)</button><button class="b r" data-a="reset">Nouveau projet vide</button></div></div>`;
+}
+
+/* Vignettes */
+function drawThumbs() {
+  document.querySelectorAll("canvas[data-thumb]").forEach(c => {
+    const [kind, i] = c.dataset.thumb.split(":"), x = P[kind][+i], ctx = c.getContext("2d"); if (!x) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
+    if (kind === "plans") { ctx.scale(c.width / W, c.height / H); drawPlan(ctx, x, T_AVANT + tempsParole(x) * 0.3, dureePlan(x)); const cl = x.useImg && x.img; c.style.cursor = cl ? "crosshair" : ""; c.title = cl ? "Cliquez pour placer la bouche" : ""; return; }
+    const im = getImg(x.img);
+    if (kind !== "lieux") { for (let a = 0; a < c.width; a += 20) for (let b = 0; b < c.height; b += 20) { ctx.fillStyle = (a + b) % 40 ? "#2a2d36" : "#22252e"; ctx.fillRect(a, b, 20, 20); } }
+    if (im) { const k = Math.min(c.width / im.naturalWidth, c.height / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k, x0 = (c.width - w) / 2, y0 = (c.height - h) / 2; ctx.drawImage(im, x0, y0, w, h);
+      if (kind === "persos") { c.style.cursor = "crosshair"; c.title = "Cliquez pour placer la bouche"; drawBoucheImg(ctx, x0 + x.bx / 100 * w, y0 + x.by / 100 * h, x.bs / 100 * h, 3, teinte(im, x.bx / 100, (x.by - x.bs * 1.3) / 100, x.peau)); } return; }
+    if (kind === "persos") drawPerso(ctx, x, c.width / 2, c.height - 8, 0.5, {});
+    else if (kind === "lieux") { ctx.scale(c.width / W, c.height / H); drawLieu(ctx, x); poserGrain(ctx, W, H); }
+    else drawObjet(ctx, x, c.width / 2, c.height - 14, 0.5);
+  });
+}
+
+/* ---------- Liaison des champs ---------- */
+function setPath(path, val) { const ks = path.split("."); let o = P; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; }
+document.addEventListener("input", e => {
+  const el = e.target;
+  if (el.id === "title") { P.title = el.value; return autosave(); }
+  if (el.id === "key") { UI.key = el.value.trim(); if (UI.remember) try { localStorage.setItem("spd_cle", UI.key); } catch (x) {} return; }
+  if (el.dataset.b) { setPath(el.dataset.b, el.type === "checkbox" ? el.checked : el.type === "number" ? (el.value === "" ? 0 : +el.value) : el.value); autosave(); if (el.type === "color") drawThumbs(); }
+  if (el.dataset.pos) { const [i, id, f] = el.dataset.pos.split("|"), pl = P.plans[+i]; pl.pos = pl.pos || {}; pl.pos[id] = pl.pos[id] || {}; if (el.value === "") delete pl.pos[id][f]; else pl.pos[id][f] = +el.value; autosave(); drawThumbs(); }
+});
+document.addEventListener("change", e => {
+  const el = e.target;
+  if (el.id === "remember") { UI.remember = el.checked; try { el.checked ? localStorage.setItem("spd_cle", UI.key) : localStorage.removeItem("spd_cle"); } catch (x) {} return; }
+  if (el.dataset.couche) { const [i, id] = el.dataset.couche.split("|"), pl = P.plans[+i]; pl.devant = (pl.devant || []).filter(x => x !== id); if (el.value === "1") pl.devant.push(id); autosave(); drawThumbs(); return; }
+  if (el.dataset.tog) { const ks = el.dataset.tog.split("."), pl = P[ks[0]][+ks[1]], arr = pl[ks[2]]; const n = arr.indexOf(el.value); if (el.checked && n < 0) arr.push(el.value); if (!el.checked && n >= 0) arr.splice(n, 1); autosave(); return render(); }
+  if (el.dataset.b) { if (/\.scene$/.test(el.dataset.b)) renumeroter(); if (el.dataset.b === "cfg.subtitles" || el.dataset.b === "cfg.tts") return drawStage(PLAY.t); render(); }
+});
+
+function choisirFichier(accept, cb) { const f = document.createElement("input"); f.type = "file"; f.accept = accept; f.onchange = () => f.files[0] && cb(f.files[0]); f.click(); }
+function cible(k) { const [kind, i] = k.split(":"); return { kind, x: P[kind][+i] }; }
+function promptDe(k) { const { kind, x } = cible(k); return kind === "persos" ? promptPerso(x) : kind === "lieux" ? promptLieu(x) : kind === "objets" ? promptObjet(x) : promptPlan(x); }
+async function copier(t) { try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); } say("Copié dans le presse-papiers."); }
+async function tache(k, fn) { if (UI.busy[k]) return; UI.busy[k] = true; render(); try { await fn(); } catch (e) { say(e.message || String(e), true); } UI.busy[k] = false; autosave(); render(); }
+
+const ACT = {
+  tab: el => { if (PLAY.on) stop(); UI.tab = +el.dataset.i; render(); },
+  detect: () => tache("detect", async () => { const n = await detecterModeles(); say(n + " modèle(s) trouvé(s). Modèle d'image retenu : " + P.cfg.imgModel + "."); }),
+  styleReset: () => { P.cfg.style = STYLE_DEFAUT; render(); },
+  addP: () => { nouveauPerso(); render(); }, addL: () => { nouveauLieu(); render(); }, addO: () => { nouvelObjet(); render(); },
+  delP: el => { const id = P.persos.splice(+el.dataset.i, 1)[0].id; P.plans.forEach(pl => { pl.persos = pl.persos.filter(x => x !== id); if (pl.locuteur === id) pl.locuteur = ""; }); render(); },
+  delL: el => { const id = P.lieux.splice(+el.dataset.i, 1)[0].id; P.plans.forEach(pl => { if (pl.lieu === id) pl.lieu = ""; }); render(); },
+  delO: el => { const id = P.objets.splice(+el.dataset.i, 1)[0].id; P.plans.forEach(pl => { pl.objets = pl.objets.filter(x => x !== id); pl.devant = (pl.devant || []).filter(x => x !== id); }); render(); },
+  gen: el => { const k = el.dataset.k; tache(k, async () => { const { kind, x } = cible(k);
+      const refs = kind === "plans" ? x.persos.map(id => (byId(P.persos, id) || {}).img).filter(s => s && s.startsWith("data:")) : null;
+      let url = await genImage(promptDe(k), kind === "persos" ? "3:4" : kind === "objets" ? "1:1" : "16:9", refs);
+      if (kind === "persos" || kind === "objets") try { url = await detourerVert(url); } catch (e) { say(e.message, true); }
+      x.img = url; if (kind === "plans") x.useImg = true; }); },
+  copy: el => copier(promptDe(el.dataset.k)),
+  copyV: el => { const pl = P.plans[+el.dataset.i]; copier(pl.videoPrompt || promptVideoDefaut(pl)); },
+  imp: el => choisirFichier("image/*", async f => { const { kind, x } = cible(el.dataset.k); x.img = await blobToDataURL(f); if (kind === "plans") x.useImg = true; autosave(); render(); }),
+  dl: el => { const { x } = cible(el.dataset.k); const a = document.createElement("a"); a.href = x.img; a.download = x.id + ".png"; a.target = "_blank"; a.click(); },
+  key: el => tache(el.dataset.k, async () => { const { x } = cible(el.dataset.k); x.img = await detourerVert(x.img); }),
+  noimg: el => { const { x } = cible(el.dataset.k); x.img = null; if ("useImg" in x) x.useImg = false; autosave(); render(); },
+  iaCut: () => { if (!P.synopsis.trim()) return say("Écrivez d'abord le synopsis.", true); if (P.plans.length && !confirm("Remplacer les plans existants ?")) return; tache("cut", async () => { await decouperIA(); say("Storyboard créé : " + P.plans.length + " plans."); }); },
+  localCut: () => { if (P.plans.length && !confirm("Remplacer les plans existants ?")) return; try { decouperLocal(); say("Storyboard créé : " + P.plans.length + " plans."); } catch (e) { say(e.message, true); } autosave(); render(); },
+  addPlan: () => { nouveauPlan(); autosave(); render(); },
+  delPlan: el => { P.plans.splice(+el.dataset.i, 1); renumeroter(); autosave(); render(); },
+  dupPlan: el => { const i = +el.dataset.i; P.plans.splice(i + 1, 0, JSON.parse(JSON.stringify(P.plans[i]))); renumeroter(); autosave(); render(); },
+  upPlan: el => { const i = +el.dataset.i; if (i > 0) { [P.plans[i - 1], P.plans[i]] = [P.plans[i], P.plans[i - 1]]; renumeroter(); autosave(); render(); } },
+  audio: el => choisirFichier("audio/*", async f => { const pl = P.plans[+el.dataset.i]; pl.audio = await blobToDataURL(f); pl.audioDur = 0;
+    const a = new Audio(); a.onloadedmetadata = () => { pl.audioDur = isFinite(a.duration) ? a.duration : 0; autosave(); render(); }; a.src = pl.audio; autosave(); render(); }),
+  noaudio: el => { const pl = P.plans[+el.dataset.i]; pl.audio = null; pl.audioDur = 0; autosave(); render(); },
+  nobouche: el => { P.plans[+el.dataset.i].by = null; autosave(); render(); },
+  play: () => PLAY.on ? stop() : lire(false),
+  export: () => lire(true),
+  seek: el => { stop(); PLAY.t = timeline()[+el.dataset.i].start + 0.6; drawStage(PLAY.t); window.scrollTo({ top: 0, behavior: "smooth" }); },
+  tlCopy: () => copier(timelineTexte()),
+  tlSave: () => telecharger(new Blob([timelineTexte()], { type: "text/plain" }), "timeline.txt"),
+  save: () => telecharger(new Blob([JSON.stringify(P, null, 1)], { type: "application/json" }), (P.title || "projet-papier-decoupe").replace(/[^\p{L}\p{N} _.-]/gu, "") + ".json"),
+  load: () => choisirFichier(".json,application/json", async f => { try { const j = JSON.parse(await f.text()), anc = !(j.v >= 2); stop(); P = normaliser(j); autosave(); render(); say("Projet restauré : " + P.persos.length + " personnage(s), " + P.plans.length + " plan(s)." + (anc ? "\nProjet d'une version antérieure : il a été mis à jour, sans rien perdre." : "")); } catch (e) { say("Ce fichier n'est pas un projet du Studio Papier Découpé.", true); } }),
+  savePrompts: () => { const L = ["STYLE GLOBAL", P.cfg.style, ""]; P.persos.forEach(p => L.push("[" + p.id + "] " + p.nom, promptPerso(p), "")); P.lieux.forEach(l => L.push("[" + l.id + "] " + l.nom, promptLieu(l), "")); P.objets.forEach(o => L.push("[" + o.id + "] " + o.nom, promptObjet(o), ""));
+    P.plans.forEach(pl => { const loc = byId(P.persos, pl.locuteur); L.push(pl.id, "Références : " + [pl.lieu].concat(pl.persos, pl.objets).filter(Boolean).map(x => "[" + x + "]").join(", "), "Action et cadrage : " + pl.cadrage + ". " + pl.action, "Prompt image : " + promptPlan(pl), "Dialogue : " + (pl.dialogue ? (loc ? loc.nom.toUpperCase() : "?") + " (ton : " + (pl.ton || "neutre") + ") : \"" + pl.dialogue + "\"" : "aucun"), "Prompt vidéo : " + (pl.videoPrompt || promptVideoDefaut(pl)), ""); });
+    telecharger(new Blob([L.join("\n")], { type: "text/plain" }), "prompts.txt"); },
+  reset: () => { if (confirm("Effacer le projet en cours ?")) { P = projetVide(); autosave(); render(); } }
+};
+document.addEventListener("click", e => {          /* clic sur une vignette : place la bouche animée */
+  const c = e.target.closest("canvas[data-thumb]"); if (!c) return;
+  const [kind, i] = c.dataset.thumb.split(":"), x = P[kind][+i], im = x && getImg(x.img); if (!im || kind === "lieux" || kind === "objets" || (kind === "plans" && !x.useImg)) return;
+  const r = c.getBoundingClientRect(), cx = (e.clientX - r.left) / r.width, cy = (e.clientY - r.top) / r.height; let fx, fy;
+  if (kind === "plans") { const g = cadreImg(im); fx = (cx * W - g.x) / g.w; fy = (cy * H - g.y) / g.h; }
+  else { const k = Math.min(c.width / im.naturalWidth, c.height / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; fx = (cx * c.width - (c.width - w) / 2) / w; fy = (cy * c.height - (c.height - h) / 2) / h; }
+  if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
+  x.bx = Math.round(fx * 1000) / 10; x.by = Math.round(fy * 1000) / 10; autosave(); render();
+});
+document.addEventListener("click", e => { const el = e.target.closest("[data-a]"); if (!el) return; if (el.tagName === "A") e.preventDefault(); const f = ACT[el.dataset.a]; if (f) { f(el); if (!/^(gen|key|detect|iaCut|play|export|copy|copyV|tlCopy|tlSave|save|savePrompts|dl|seek|imp|audio|load)$/.test(el.dataset.a)) autosave(); } });
+
+/* Accès pour les tests et le débogage */
+window.__studio = { get P() { return P; }, set P(v) { P = v; }, UI, normaliser, formeBouche, tempsParole, dureePlan, render, timeline, timelineTexte, decouperLocal, appliquerDecoupage, drawStage, lire, stop, PLAY };
+
+autoload(); render();
+</script>
+</body>
+</html>
