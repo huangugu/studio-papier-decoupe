@@ -1,5 +1,7 @@
 # Studio Papier Découpé
 
+Un studio qui permet de créer des animations en style South Park, comme le dessin animé.
+
 Application en un seul fichier HTML pour créer des courts métrages en style papier découpé avec l'API Agnes AI.
 
 ## Télécharger
